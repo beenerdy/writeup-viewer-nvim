@@ -81,10 +81,19 @@ M.list_projects = function()
   return projects
 end
 
---- Open writeup in view mode
+--- Open writeup in view mode (fixed-width left split)
 ---@param path string
 local function open_writeup(path)
-  vim.cmd('edit ' .. vim.fn.fnameescape(path))
+  local opts = config.get()
+  local width = opts.split_width or 90
+
+  if width > 0 then
+    -- Open in a left split with fixed width
+    vim.cmd('topleft vsplit ' .. vim.fn.fnameescape(path))
+    vim.cmd('vertical resize ' .. width)
+  else
+    vim.cmd('edit ' .. vim.fn.fnameescape(path))
+  end
 
   -- Enter view mode after buffer loads
   vim.defer_fn(function()

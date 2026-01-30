@@ -36,6 +36,7 @@ M.defaults = {
   auto_view_mode = true,
   mermaid_theme = 'dark',
   mermaid_background = 'transparent',
+  split_width = 90, -- Width of writeup split (0 for no fixed width)
 }
 
 ---@type WriteupViewerConfig

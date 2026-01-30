@@ -18,13 +18,14 @@ local function open_file(path, line, cmd)
   end
 end
 
---- Find a window to the right of current window, or create one
+--- Find a non-writeup window to the right, or return nil to create one
 ---@return number|nil win_id of right window
 local function get_or_create_right_window()
   local current_win = vim.api.nvim_get_current_win()
   local current_pos = vim.api.nvim_win_get_position(current_win)
+  local modes = require('writeup-viewer.modes')
 
-  -- Find windows to the right
+  -- Find windows to the right that are not writeup windows
   local wins = vim.api.nvim_tabpage_list_wins(0)
   local right_win = nil
   local right_col = math.huge
@@ -32,8 +33,11 @@ local function get_or_create_right_window()
   for _, win in ipairs(wins) do
     if win ~= current_win then
       local pos = vim.api.nvim_win_get_position(win)
-      -- Window is to the right if its column is greater
-      if pos[2] > current_pos[2] and pos[2] < right_col then
+      local buf = vim.api.nvim_win_get_buf(win)
+      local is_writeup = modes.get_mode(buf) ~= nil
+
+      -- Window is to the right and not a writeup
+      if pos[2] > current_pos[2] and pos[2] < right_col and not is_writeup then
         right_win = win
         right_col = pos[2]
       end

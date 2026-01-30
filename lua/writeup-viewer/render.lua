@@ -36,15 +36,6 @@ M.apply = function(bufnr, callback)
   vim.wo[win].wrap = true
   vim.wo[win].linebreak = true
 
-  -- Enable centered reading mode if no-neck-pain is available
-  pcall(function()
-    local nnp = require('no-neck-pain')
-    if not vim.g.no_neck_pain_enabled then
-      nnp.enable()
-      vim.g.writeup_enabled_nnp = true
-    end
-  end)
-
   -- Highlight file references
   M.highlight_links(bufnr)
 
@@ -72,14 +63,6 @@ M.clear = function(bufnr)
     original_options[bufnr] = nil
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
-  end
-
-  -- Disable centered reading mode if we enabled it
-  if vim.g.writeup_enabled_nnp then
-    pcall(function()
-      require('no-neck-pain').disable()
-    end)
-    vim.g.writeup_enabled_nnp = nil
   end
 
   -- Clear mermaid images
