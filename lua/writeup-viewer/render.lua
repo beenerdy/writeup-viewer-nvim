@@ -1,6 +1,7 @@
 local M = {}
 local mermaid = require('writeup-viewer.mermaid')
 local links = require('writeup-viewer.links')
+local config = require('writeup-viewer.config')
 
 -- Namespace for extmarks and highlights
 local ns = vim.api.nvim_create_namespace('writeup-viewer')
@@ -8,21 +9,6 @@ local ns = vim.api.nvim_create_namespace('writeup-viewer')
 -- Store original window options per buffer
 local original_options = {}
 
---- Disable render-markdown updates for buffer (keeps existing rendering)
----@param bufnr number
-local function pause_render_markdown(bufnr)
-  -- Set a buffer variable that we can check to skip render-markdown's autocmds
-  vim.b[bufnr].render_markdown_disabled = true
-  -- Use the command if available
-  pcall(vim.cmd, 'RenderMarkdown buf_disable')
-end
-
---- Re-enable render-markdown for buffer
----@param bufnr number
-local function resume_render_markdown(bufnr)
-  vim.b[bufnr].render_markdown_disabled = nil
-  pcall(vim.cmd, 'RenderMarkdown buf_enable')
-end
 
 
 --- Apply view mode rendering to buffer
@@ -33,17 +19,28 @@ M.apply = function(bufnr, callback)
 
   -- Store original window options
   local win = vim.api.nvim_get_current_win()
+  local opts = config.get()
+
   original_options[bufnr] = {
     conceallevel = vim.wo[win].conceallevel,
     concealcursor = vim.wo[win].concealcursor,
+    wrap = vim.wo[win].wrap,
+    linebreak = vim.wo[win].linebreak,
+    textwidth = vim.bo[bufnr].textwidth,
   }
 
   -- Set conceal for markdown rendering
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
 
-  -- Pause render-markdown updates (conflicts with non-modifiable buffer)
-  pause_render_markdown(bufnr)
+  -- Set max width for readability
+  if opts.max_width and opts.max_width > 0 then
+    vim.wo[win].wrap = true
+    vim.wo[win].linebreak = true  -- Wrap at word boundaries
+    vim.bo[bufnr].textwidth = opts.max_width
+    -- Use colorcolumn as subtle visual guide
+    vim.wo[win].colorcolumn = tostring(opts.max_width)
+  end
 
   -- Highlight file references
   M.highlight_links(bufnr)
@@ -67,13 +64,14 @@ M.clear = function(bufnr)
   if orig then
     vim.api.nvim_set_option_value('conceallevel', orig.conceallevel, { win = win })
     vim.api.nvim_set_option_value('concealcursor', orig.concealcursor, { win = win })
+    vim.wo[win].wrap = orig.wrap
+    vim.wo[win].linebreak = orig.linebreak
+    vim.bo[bufnr].textwidth = orig.textwidth
+    vim.wo[win].colorcolumn = ''
     original_options[bufnr] = nil
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
   end
-
-  -- Resume render-markdown
-  resume_render_markdown(bufnr)
 
   -- Clear mermaid images
   mermaid.clear(bufnr)

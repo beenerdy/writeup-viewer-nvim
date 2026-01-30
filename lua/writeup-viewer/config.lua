@@ -36,6 +36,7 @@ M.defaults = {
   auto_view_mode = true,
   mermaid_theme = 'dark',
   mermaid_background = 'transparent',
+  max_width = 80, -- Max text width for readability (0 to disable)
 }
 
 ---@type WriteupViewerConfig
