@@ -2,6 +2,30 @@ local M = {}
 local render = require('writeup-viewer.render')
 local config = require('writeup-viewer.config')
 
+--- Update visual indicator for current mode
+---@param bufnr number
+---@param mode string
+local function update_mode_indicator(bufnr, mode)
+  local win = vim.fn.bufwinid(bufnr)
+  if win == -1 then return end
+
+  if mode == 'view' then
+    vim.wo[win].winbar = '%#DiagnosticInfo#  VIEW MODE %* %f'
+  elseif mode == 'edit' then
+    vim.wo[win].winbar = '%#DiagnosticWarn#  EDIT MODE %* %f'
+  else
+    vim.wo[win].winbar = ''
+  end
+end
+
+--- Clear mode indicator
+---@param bufnr number
+local function clear_mode_indicator(bufnr)
+  local win = vim.fn.bufwinid(bufnr)
+  if win == -1 then return end
+  vim.wo[win].winbar = ''
+end
+
 --- Get current mode for buffer
 ---@param bufnr number|nil
 ---@return string|nil 'view' | 'edit' | nil
@@ -71,6 +95,7 @@ M.enter_view_mode = function(bufnr)
   -- Edit keys (i, a, o, etc.) are remapped to switch to edit mode first
 
   setup_view_keymaps(bufnr)
+  update_mode_indicator(bufnr, 'view')
 
   render.apply(bufnr, function()
     -- Rendering complete
@@ -89,6 +114,7 @@ M.enter_edit_mode = function(bufnr)
   vim.b[bufnr].writeup_mode = 'edit'
 
   clear_view_keymaps(bufnr)
+  update_mode_indicator(bufnr, 'edit')
   render.clear(bufnr)
 end
 
@@ -110,6 +136,7 @@ end
 ---@param bufnr number
 M.cleanup = function(bufnr)
   render.clear(bufnr)
+  clear_mode_indicator(bufnr)
   vim.b[bufnr].writeup_mode = nil
 end
 

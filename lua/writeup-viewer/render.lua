@@ -26,7 +26,7 @@ M.apply = function(bufnr, callback)
     concealcursor = vim.wo[win].concealcursor,
     wrap = vim.wo[win].wrap,
     linebreak = vim.wo[win].linebreak,
-    textwidth = vim.bo[bufnr].textwidth,
+    colorcolumn = vim.wo[win].colorcolumn,
   }
 
   -- Set conceal for markdown rendering
@@ -37,8 +37,6 @@ M.apply = function(bufnr, callback)
   if opts.max_width and opts.max_width > 0 then
     vim.wo[win].wrap = true
     vim.wo[win].linebreak = true  -- Wrap at word boundaries
-    vim.bo[bufnr].textwidth = opts.max_width
-    -- Use colorcolumn as subtle visual guide
     vim.wo[win].colorcolumn = tostring(opts.max_width)
   end
 
@@ -66,8 +64,7 @@ M.clear = function(bufnr)
     vim.api.nvim_set_option_value('concealcursor', orig.concealcursor, { win = win })
     vim.wo[win].wrap = orig.wrap
     vim.wo[win].linebreak = orig.linebreak
-    vim.bo[bufnr].textwidth = orig.textwidth
-    vim.wo[win].colorcolumn = ''
+    vim.wo[win].colorcolumn = orig.colorcolumn or ''
     original_options[bufnr] = nil
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
