@@ -37,7 +37,9 @@ M.list_writeups = function(project_name)
     return {}
   end
 
-  local files = vim.fn.globpath(dir, '*.md', false, true)
+  -- Use glob() with escaped path for spaces
+  local pattern = vim.fn.escape(dir, ' ') .. '/*.md'
+  local files = vim.fn.glob(pattern, false, true)
   local writeups = {}
 
   for _, file in ipairs(files) do
@@ -64,14 +66,17 @@ M.list_projects = function()
     return {}
   end
 
-  local dirs = vim.fn.globpath(writeups_base, '*', false, true)
+  -- Use glob() with escaped path for spaces
+  local pattern = vim.fn.escape(writeups_base, ' ') .. '/*'
+  local dirs = vim.fn.glob(pattern, false, true)
   local projects = {}
 
   for _, dir in ipairs(dirs) do
     if utils.is_directory(dir) then
       local name = utils.basename(dir)
       -- Only include if it has .md files
-      local md_files = vim.fn.globpath(dir, '*.md', false, true)
+      local md_pattern = vim.fn.escape(dir, ' ') .. '/*.md'
+      local md_files = vim.fn.glob(md_pattern, false, true)
       if #md_files > 0 then
         table.insert(projects, name)
       end
@@ -81,16 +86,62 @@ M.list_projects = function()
   return projects
 end
 
+--- Check if buffer is a "special" buffer (dashboard, empty, etc.)
+---@param bufnr number
+---@return boolean
+local function is_special_buffer(bufnr)
+  local buftype = vim.bo[bufnr].buftype
+  local filetype = vim.bo[bufnr].filetype
+  local bufname = vim.api.nvim_buf_get_name(bufnr)
+
+  -- Empty/scratch buffers
+  if buftype == 'nofile' or buftype == 'nowrite' then
+    return true
+  end
+
+  -- Common dashboard filetypes
+  local dashboard_types = { 'dashboard', 'alpha', 'starter', 'snacks_dashboard' }
+  for _, dt in ipairs(dashboard_types) do
+    if filetype == dt then
+      return true
+    end
+  end
+
+  -- Unnamed empty buffer
+  if bufname == '' and vim.api.nvim_buf_line_count(bufnr) <= 1 then
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)
+    if #lines == 0 or (#lines == 1 and lines[1] == '') then
+      return true
+    end
+  end
+
+  return false
+end
+
 --- Open writeup in view mode (fixed-width left split)
 ---@param path string
 local function open_writeup(path)
   local opts = config.get()
   local width = opts.split_width or 90
+  local nav = require('writeup-viewer.navigation')
+
+  -- Remember original window - might be dashboard/empty that can become preview
+  local original_win = vim.api.nvim_get_current_win()
+  local original_buf = vim.api.nvim_win_get_buf(original_win)
+  local is_special = is_special_buffer(original_buf)
 
   if width > 0 then
     -- Open in a left split with fixed width
     vim.cmd('topleft vsplit ' .. vim.fn.fnameescape(path))
     vim.cmd('vertical resize ' .. width)
+
+    -- If original was a special buffer, use it as the preview window
+    if is_special and vim.api.nvim_win_is_valid(original_win) then
+      -- Set the original window as our preview window for file navigation
+      local tabpage = vim.api.nvim_get_current_tabpage()
+      -- Access the navigation module's preview tracking
+      nav.set_preview_window(original_win)
+    end
   else
     vim.cmd('edit ' .. vim.fn.fnameescape(path))
   end

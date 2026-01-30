@@ -1,5 +1,4 @@
 local M = {}
-local mermaid = require('writeup-viewer.mermaid')
 local links = require('writeup-viewer.links')
 local config = require('writeup-viewer.config')
 
@@ -34,17 +33,14 @@ M.apply = function(bufnr, callback)
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
 
-  -- Enable wrap with better settings for readability
-  vim.wo[win].wrap = true
-  vim.wo[win].linebreak = true      -- Wrap at word boundaries
-  vim.wo[win].breakindent = true    -- Preserve indentation on wrapped lines
-  vim.wo[win].showbreak = ''        -- No prefix on wrapped lines
+  -- Disable wrap - writeups are hard-wrapped at 80 chars to fit 120 col window
+  vim.wo[win].wrap = false
 
   -- Highlight file references
   M.highlight_links(bufnr)
 
-  -- Render mermaid diagrams (async)
-  mermaid.render_all(bufnr, callback)
+  -- Mermaid diagrams: use 'gm' keymap to open in browser (no inline rendering)
+  -- This avoids tmux/terminal compatibility issues
 
   if callback then
     callback()
@@ -70,9 +66,6 @@ M.clear = function(bufnr)
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
   end
-
-  -- Clear mermaid images
-  mermaid.clear(bufnr)
 
   -- Clear link highlights
   vim.api.nvim_buf_clear_namespace(bufnr, ns, 0, -1)

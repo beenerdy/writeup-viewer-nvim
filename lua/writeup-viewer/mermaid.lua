@@ -6,6 +6,23 @@ local utils = require('writeup-viewer.utils')
 -- { [bufnr]: { images = {}, blocks = {}, rendering = boolean } }
 M.state = {}
 
+--- Base64 encode a string
+---@param data string
+---@return string
+local function base64_encode(data)
+  local b = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  return ((data:gsub('.', function(x)
+    local r, b_val = '', x:byte()
+    for i = 8, 1, -1 do r = r .. (b_val % 2 ^ i - b_val % 2 ^ (i - 1) > 0 and '1' or '0') end
+    return r
+  end) .. '0000'):gsub('%d%d%d?%d?%d?%d?', function(x)
+    if #x < 6 then return '' end
+    local c = 0
+    for i = 1, 6 do c = c + (x:sub(i, i) == '1' and 2 ^ (6 - i) or 0) end
+    return b:sub(c + 1, c + 1)
+  end) .. ({ '', '==', '=' })[#data % 3 + 1])
+end
+
 --- Check if mermaid-cli is available
 ---@return boolean
 M.is_available = function()
@@ -208,6 +225,101 @@ M.clear_all = function()
     M.clear(bufnr)
   end
   M.state = {}
+end
+
+--- Get mermaid block under cursor
+---@param bufnr number|nil
+---@return table|nil {start_line, end_line, content}
+M.get_block_under_cursor = function(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local current_line = cursor[1]
+
+  local blocks = M.find_blocks(bufnr)
+
+  for _, block in ipairs(blocks) do
+    if current_line >= block.start_line and current_line <= block.end_line then
+      return block
+    end
+  end
+
+  return nil
+end
+
+--- Open mermaid block under cursor in browser (mermaid.live)
+M.open_in_browser = function()
+  local block = M.get_block_under_cursor()
+
+  if not block then
+    vim.notify('No mermaid block under cursor', vim.log.levels.INFO)
+    return
+  end
+
+  -- Create mermaid.live URL with base64 encoded content
+  -- Format: https://mermaid.live/edit#base64:<base64-encoded-json>
+  local json = vim.fn.json_encode({
+    code = block.content,
+    mermaid = { theme = 'default' },
+    autoSync = true,
+  })
+
+  local encoded = base64_encode(json)
+  local url = 'https://mermaid.live/edit#base64:' .. encoded
+
+  -- Open in browser
+  local open_cmd
+  if vim.fn.has('mac') == 1 then
+    open_cmd = 'open'
+  elseif vim.fn.has('unix') == 1 then
+    open_cmd = 'xdg-open'
+  else
+    open_cmd = 'start'
+  end
+
+  vim.fn.jobstart({ open_cmd, url }, { detach = true })
+  vim.notify('Opened mermaid diagram in browser', vim.log.levels.INFO)
+end
+
+--- URL encode a string
+---@param str string
+---@return string
+local function url_encode(str)
+  str = str:gsub('([^%w%-_.~])', function(c)
+    return string.format('%%%02X', string.byte(c))
+  end)
+  return str
+end
+
+--- Open current file in Obsidian at mermaid block location
+--- Requires Advanced URI plugin for line number support
+M.open_in_obsidian = function()
+  local block = M.get_block_under_cursor()
+  local line = block and block.start_line or vim.api.nvim_win_get_cursor(0)[1]
+
+  local filepath = vim.api.nvim_buf_get_name(0)
+  if filepath == '' then
+    vim.notify('Buffer has no file path', vim.log.levels.WARN)
+    return
+  end
+
+  local opts = config.get()
+  local vault_name = vim.fn.fnamemodify(opts.vault_path, ':t')
+
+  -- Get relative path within vault
+  local relative_path = filepath:gsub('^' .. vim.pesc(opts.vault_path) .. '/', '')
+
+  -- Advanced URI with reading/preview mode
+  -- Format: obsidian://advanced-uri?vault=NAME&filepath=PATH&line=LINE&viewmode=preview
+  local url = string.format(
+    'obsidian://advanced-uri?vault=%s&filepath=%s&line=%d&viewmode=preview',
+    url_encode(vault_name),
+    url_encode(relative_path),
+    line
+  )
+
+  local open_cmd = vim.fn.has('mac') == 1 and 'open' or 'xdg-open'
+  vim.fn.jobstart({ open_cmd, url }, { detach = true })
+  vim.notify('Opening in Obsidian at line ' .. line, vim.log.levels.INFO)
 end
 
 return M

@@ -45,11 +45,13 @@ end
 ---@param bufnr number
 local function setup_view_keymaps(bufnr)
   local nav = require('writeup-viewer.navigation')
+  local mermaid = require('writeup-viewer.mermaid')
   local opts = { buffer = bufnr, silent = true, nowait = true }
 
   -- Navigation
-  vim.keymap.set('n', '<CR>', nav.open_link, vim.tbl_extend('force', opts, { desc = 'Open link (reuse right panel)' }))
-  vim.keymap.set('n', 'gd', nav.open_link, vim.tbl_extend('force', opts, { desc = 'Go to file (reuse right panel)' }))
+  vim.keymap.set('n', '<CR>', nav.open_link, vim.tbl_extend('force', opts, { desc = 'Preview file (stay in writeup)' }))
+  vim.keymap.set('n', 'gd', nav.open_link, vim.tbl_extend('force', opts, { desc = 'Preview file (stay in writeup)' }))
+  vim.keymap.set('n', 'go', nav.open_link_and_stay, vim.tbl_extend('force', opts, { desc = 'Go to file (focus file)' }))
   vim.keymap.set('n', '<C-v>', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Open link in NEW vsplit' }))
   vim.keymap.set('n', '<C-x>', nav.open_link_hsplit, vim.tbl_extend('force', opts, { desc = 'Open link in NEW hsplit' }))
   vim.keymap.set('n', '<C-t>', nav.open_link_tmux, vim.tbl_extend('force', opts, { desc = 'Open link in tmux pane' }))
@@ -57,6 +59,10 @@ local function setup_view_keymaps(bufnr)
   -- Link navigation
   vim.keymap.set('n', '<Tab>', nav.next_link, vim.tbl_extend('force', opts, { desc = 'Next link' }))
   vim.keymap.set('n', '<S-Tab>', nav.prev_link, vim.tbl_extend('force', opts, { desc = 'Previous link' }))
+
+  -- Mermaid preview
+  vim.keymap.set('n', 'gm', mermaid.open_in_browser, vim.tbl_extend('force', opts, { desc = 'Open mermaid in browser' }))
+  vim.keymap.set('n', 'gO', mermaid.open_in_obsidian, vim.tbl_extend('force', opts, { desc = 'Open in Obsidian' }))
 
   -- Mode switching - explicit key to enter edit mode
   -- Using 'E' (uppercase) to not conflict with vim's 'e' (end of word)
@@ -70,7 +76,7 @@ end
 --- Clear view mode keymaps from buffer
 ---@param bufnr number
 local function clear_view_keymaps(bufnr)
-  local keys = { '<CR>', '<C-v>', '<C-x>', '<C-t>', 'gd', '<Tab>', '<S-Tab>', 'E', '<leader>e', 'q' }
+  local keys = { '<CR>', '<C-v>', '<C-x>', '<C-t>', 'gd', 'go', 'gO', '<Tab>', '<S-Tab>', 'gm', 'E', '<leader>e', 'q' }
   for _, key in ipairs(keys) do
     pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
   end
@@ -86,8 +92,7 @@ M.enter_view_mode = function(bufnr)
   end
 
   vim.b[bufnr].writeup_mode = 'view'
-  -- Not setting modifiable=false to allow render-markdown to work
-  -- Edit keys (i, a, o, etc.) are remapped to switch to edit mode first
+  -- Not setting modifiable=false to allow render-markdown.nvim to work
 
   setup_view_keymaps(bufnr)
   update_mode_indicator(bufnr, 'view')

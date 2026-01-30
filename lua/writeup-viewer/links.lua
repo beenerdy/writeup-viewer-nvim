@@ -44,7 +44,7 @@ end
 --- Returns match info if cursor is within a valid file reference
 ---@param line string
 ---@param col number 1-indexed cursor column
----@return table|nil {file: string, line: number|nil, start_col: number, end_col: number}
+---@return table|nil {file: string, line: number|nil, start_col: number, end_col: number, is_absolute: boolean}
 M.get_link_at_position = function(line, col)
   -- Pattern components:
   -- Path: word chars, hyphens, underscores, dots, slashes
@@ -53,15 +53,25 @@ M.get_link_at_position = function(line, col)
   -- Optional line number: :digits
 
   -- Try backtick-wrapped first (higher priority)
+  -- Backtick-wrapped paths can contain spaces
+  -- Bare paths cannot contain spaces (ambiguous)
   local patterns = {
-    -- `path/to/file.ext:123`
-    { pattern = '`([%w_%-./]+/[%w_%-./]+%.([%w]+)):(%d+)`', has_line = true },
-    -- `path/to/file.ext`
-    { pattern = '`([%w_%-./]+/[%w_%-./]+%.([%w]+))`', has_line = false },
-    -- path/to/file.ext:123 (bare)
-    { pattern = '([%w_%-./]+/[%w_%-./]+%.([%w]+)):(%d+)', has_line = true },
-    -- path/to/file.ext (bare, but be careful)
-    { pattern = '([%w_%-./]+/[%w_%-./]+%.([%w]+))', has_line = false },
+    -- `~/path with spaces/file.ext:123` or `/abs/path/file.ext:123` (backtick, with line)
+    { pattern = '`([~]?/[%w_%-. /]+%.([%w]+)):(%d+)`', has_line = true, is_absolute = true },
+    -- `~/path with spaces/file.ext` or `/abs/path/file.ext` (backtick, no line)
+    { pattern = '`([~]?/[%w_%-. /]+%.([%w]+))`', has_line = false, is_absolute = true },
+    -- `path/to/file.ext:123` (relative backtick with line)
+    { pattern = '`([%w_%-./]+/[%w_%-./]+%.([%w]+)):(%d+)`', has_line = true, is_absolute = false },
+    -- `path/to/file.ext` (relative backtick no line)
+    { pattern = '`([%w_%-./]+/[%w_%-./]+%.([%w]+))`', has_line = false, is_absolute = false },
+    -- ~/path/to/file.ext:123 or /abs/path/file.ext:123 (bare, no spaces, with line)
+    { pattern = '([~]?/[%w_%-./]+%.([%w]+)):(%d+)', has_line = true, is_absolute = true },
+    -- ~/path/to/file.ext or /abs/path/file.ext (bare, no spaces, no line)
+    { pattern = '([~]?/[%w_%-./]+%.([%w]+))', has_line = false, is_absolute = true },
+    -- path/to/file.ext:123 (relative bare with line)
+    { pattern = '([%w_%-./]+/[%w_%-./]+%.([%w]+)):(%d+)', has_line = true, is_absolute = false },
+    -- path/to/file.ext (relative bare no line)
+    { pattern = '([%w_%-./]+/[%w_%-./]+%.([%w]+))', has_line = false, is_absolute = false },
   }
 
   for _, p in ipairs(patterns) do
@@ -89,6 +99,7 @@ M.get_link_at_position = function(line, col)
             start_col = match_start,
             end_col = match_end,
             extension = ext,
+            is_absolute = p.is_absolute,
           }
         end
       end
@@ -158,12 +169,23 @@ M.get_project_root = function(bufnr)
   return nil
 end
 
---- Resolve relative path to absolute
----@param relative_path string
+--- Resolve path to absolute (handles both absolute and relative paths)
+---@param path string
 ---@param bufnr number|nil
+---@param is_absolute boolean|nil
 ---@return string|nil absolute_path
 ---@return string|nil error
-M.resolve_path = function(relative_path, bufnr)
+M.resolve_path = function(path, bufnr, is_absolute)
+  -- Handle absolute paths directly
+  if is_absolute or path:match('^[~/]') then
+    local expanded = utils.expand_path(path)
+    if utils.is_file(expanded) then
+      return expanded, nil
+    end
+    return nil, 'File not found: ' .. path
+  end
+
+  -- Relative path - need project root
   local project_root = M.get_project_root(bufnr)
 
   if not project_root then
@@ -171,9 +193,9 @@ M.resolve_path = function(relative_path, bufnr)
   end
 
   -- Clean up the path (remove leading ./)
-  relative_path = relative_path:gsub('^%./', '')
+  path = path:gsub('^%./', '')
 
-  local absolute = project_root .. '/' .. relative_path
+  local absolute = project_root .. '/' .. path
 
   if utils.is_file(absolute) then
     return absolute, nil
@@ -182,11 +204,11 @@ M.resolve_path = function(relative_path, bufnr)
   -- Try common path transformations
   local alternatives = {
     -- Without src/ prefix
-    relative_path:match('^src/(.+)') and (project_root .. '/' .. relative_path:match('^src/(.+)')),
+    path:match('^src/(.+)') and (project_root .. '/' .. path:match('^src/(.+)')),
     -- With src/ prefix added
-    project_root .. '/src/' .. relative_path,
+    project_root .. '/src/' .. path,
     -- In app/ directory (Next.js)
-    project_root .. '/app/' .. relative_path,
+    project_root .. '/app/' .. path,
   }
 
   for _, alt in ipairs(alternatives) do
@@ -195,7 +217,7 @@ M.resolve_path = function(relative_path, bufnr)
     end
   end
 
-  return nil, 'File not found: ' .. relative_path
+  return nil, 'File not found: ' .. path
 end
 
 --- Find all file references in buffer

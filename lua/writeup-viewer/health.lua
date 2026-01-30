@@ -103,6 +103,15 @@ M.check = function()
     })
   end
 
+  local has_render_md = pcall(require, 'render-markdown')
+  if has_render_md then
+    vim.health.ok('render-markdown.nvim installed (pretty markdown rendering)')
+  else
+    vim.health.warn('render-markdown.nvim not installed', {
+      'Install MeanderingProgrammer/render-markdown.nvim for pretty markdown rendering',
+    })
+  end
+
   -- Check cache directory
   vim.health.start('Cache')
 
@@ -110,7 +119,8 @@ M.check = function()
     vim.health.ok('cache directory: ' .. opts.cache_dir)
 
     -- Count cached files
-    local cached = vim.fn.globpath(opts.cache_dir, 'mermaid-*.png', false, true)
+    local pattern = vim.fn.escape(opts.cache_dir, ' ') .. '/mermaid-*.png'
+    local cached = vim.fn.glob(pattern, false, true)
     vim.health.info('Cached mermaid diagrams: ' .. #cached)
   else
     vim.health.info('Cache directory will be created: ' .. opts.cache_dir)

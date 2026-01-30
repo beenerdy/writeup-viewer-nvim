@@ -2,6 +2,9 @@ local M = {}
 local links = require('writeup-viewer.links')
 local utils = require('writeup-viewer.utils')
 
+-- Track the code preview window per tab
+local preview_windows = {}
+
 --- Open a file at a specific line
 ---@param path string
 ---@param line number|nil
@@ -18,48 +21,49 @@ local function open_file(path, line, cmd)
   end
 end
 
---- Find a non-writeup window to the right, or return nil to create one
----@return number|nil win_id of right window
-local function get_or_create_right_window()
-  local current_win = vim.api.nvim_get_current_win()
-  local current_pos = vim.api.nvim_win_get_position(current_win)
-  local modes = require('writeup-viewer.modes')
+--- Get or create the preview window for the current tab
+---@return number|nil win_id
+local function get_preview_window()
+  local tabpage = vim.api.nvim_get_current_tabpage()
+  local win = preview_windows[tabpage]
 
-  -- Find windows to the right that are not writeup windows
-  local wins = vim.api.nvim_tabpage_list_wins(0)
-  local right_win = nil
-  local right_col = math.huge
-
-  for _, win in ipairs(wins) do
-    if win ~= current_win then
-      local pos = vim.api.nvim_win_get_position(win)
-      local buf = vim.api.nvim_win_get_buf(win)
-      local is_writeup = modes.get_mode(buf) ~= nil
-
-      -- Window is to the right and not a writeup
-      if pos[2] > current_pos[2] and pos[2] < right_col and not is_writeup then
-        right_win = win
-        right_col = pos[2]
-      end
-    end
+  -- Check if stored window is still valid
+  if win and vim.api.nvim_win_is_valid(win) then
+    return win
   end
 
-  return right_win
+  -- Invalid or no window stored
+  preview_windows[tabpage] = nil
+  return nil
 end
+
+--- Set the preview window for the current tab
+---@param win number
+local function set_preview_window(win)
+  local tabpage = vim.api.nvim_get_current_tabpage()
+  preview_windows[tabpage] = win
+end
+
+-- Expose for use by picker
+M.set_preview_window = set_preview_window
 
 --- Open file in the right panel (reuse existing or create new)
 ---@param path string
 ---@param line number|nil
-local function open_in_right_panel(path, line)
-  local right_win = get_or_create_right_window()
+---@param stay_in_file boolean|nil if true, don't return to writeup
+local function open_in_right_panel(path, line, stay_in_file)
+  local writeup_win = vim.api.nvim_get_current_win()
+  local preview_win = get_preview_window()
 
-  if right_win then
-    -- Reuse existing right window
-    vim.api.nvim_set_current_win(right_win)
+  if preview_win then
+    -- Reuse existing preview window
+    vim.api.nvim_set_current_win(preview_win)
     vim.cmd('edit ' .. vim.fn.fnameescape(path))
   else
     -- Create new split to the right
     vim.cmd('rightbelow vsplit ' .. vim.fn.fnameescape(path))
+    -- Store this as our preview window
+    set_preview_window(vim.api.nvim_get_current_win())
   end
 
   if line then
@@ -67,6 +71,11 @@ local function open_in_right_panel(path, line)
       vim.api.nvim_win_set_cursor(0, { line, 0 })
       vim.cmd('normal! zz')
     end)
+  end
+
+  -- Return focus to writeup window unless told to stay
+  if not stay_in_file then
+    vim.api.nvim_set_current_win(writeup_win)
   end
 end
 
@@ -81,7 +90,7 @@ local function open_link_with(split_cmd)
     return false
   end
 
-  local path, err = links.resolve_path(link.file)
+  local path, err = links.resolve_path(link.file, nil, link.is_absolute)
 
   if not path then
     vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
@@ -92,7 +101,7 @@ local function open_link_with(split_cmd)
   return true
 end
 
---- Open link under cursor in right panel (reuse or create)
+--- Open link under cursor in right panel (reuse or create), return to writeup
 M.open_link = function()
   local link = links.get_link_under_cursor()
 
@@ -101,7 +110,7 @@ M.open_link = function()
     return false
   end
 
-  local path, err = links.resolve_path(link.file)
+  local path, err = links.resolve_path(link.file, nil, link.is_absolute)
 
   if not path then
     vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
@@ -109,6 +118,26 @@ M.open_link = function()
   end
 
   open_in_right_panel(path, link.line)
+  return true
+end
+
+--- Open link and stay in the file (for editing)
+M.open_link_and_stay = function()
+  local link = links.get_link_under_cursor()
+
+  if not link then
+    vim.notify('No file reference under cursor', vim.log.levels.INFO)
+    return false
+  end
+
+  local path, err = links.resolve_path(link.file, nil, link.is_absolute)
+
+  if not path then
+    vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
+    return false
+  end
+
+  open_in_right_panel(path, link.line, true)
   return true
 end
 
@@ -209,6 +238,12 @@ M.prev_link = function()
     local last = all_links[#all_links]
     vim.api.nvim_win_set_cursor(0, { last.line_num, last.start_col - 1 })
   end
+end
+
+--- Clear preview window tracking for current tab
+M.clear_preview = function()
+  local tabpage = vim.api.nvim_get_current_tabpage()
+  preview_windows[tabpage] = nil
 end
 
 return M
