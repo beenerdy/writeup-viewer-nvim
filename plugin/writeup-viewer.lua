@@ -10,11 +10,24 @@ local modes = require('writeup-viewer.modes')
 -- Autocommand group
 local augroup = vim.api.nvim_create_augroup('WriteupViewer', { clear = true })
 
+-- Check if a buffer is a writeup file
+local function is_writeup_file(bufnr)
+  local bufname = vim.api.nvim_buf_get_name(bufnr)
+  local opts = config.get()
+  local writeups_folder = opts.writeups_folder or 'Claude Writeups'
+  -- Check if path contains the writeups folder and ends with .md
+  return bufname:find(writeups_folder, 1, true) and bufname:match('%.md$')
+end
+
 -- Auto-enter view mode for writeup files
 vim.api.nvim_create_autocmd({ 'BufRead', 'BufNewFile' }, {
   group = augroup,
-  pattern = '*/Claude Writeups/*/*.md',
+  pattern = '*.md',
   callback = function(args)
+    if not is_writeup_file(args.buf) then
+      return
+    end
+
     local opts = config.get()
 
     if opts.auto_view_mode then
@@ -33,9 +46,11 @@ vim.api.nvim_create_autocmd({ 'BufRead', 'BufNewFile' }, {
 -- Cleanup when buffer is unloaded
 vim.api.nvim_create_autocmd('BufUnload', {
   group = augroup,
-  pattern = '*/Claude Writeups/*/*.md',
+  pattern = '*.md',
   callback = function(args)
-    modes.cleanup(args.buf)
+    if is_writeup_file(args.buf) then
+      modes.cleanup(args.buf)
+    end
   end,
   desc = 'Cleanup writeup state on buffer unload',
 })

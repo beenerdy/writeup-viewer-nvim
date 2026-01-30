@@ -76,11 +76,17 @@ M.check = function()
 
   -- Check terminal support
   if utils.terminal_supports_images() then
-    vim.health.ok('Terminal supports inline images')
+    local detected = vim.env.WEZTERM_PANE and 'WezTerm' or
+                     vim.env.KITTY_WINDOW_ID and 'Kitty' or
+                     vim.env.TERM_PROGRAM or 'unknown'
+    vim.health.ok('Terminal supports inline images (' .. detected .. ')')
   else
     local term = vim.env.TERM_PROGRAM or vim.env.TERM or 'unknown'
     vim.health.warn('Terminal may not support inline images: ' .. term, {
       'Use Kitty, WezTerm, or another terminal with Kitty graphics protocol',
+      'Detected env: TERM=' .. (vim.env.TERM or 'nil') ..
+        ', TERM_PROGRAM=' .. (vim.env.TERM_PROGRAM or 'nil') ..
+        ', WEZTERM_PANE=' .. (vim.env.WEZTERM_PANE or 'nil'),
     })
   end
 

@@ -37,6 +37,16 @@ M.terminal_supports_images = function()
     return true
   end
 
+  -- Check for WezTerm (even through tmux)
+  if vim.env.WEZTERM_PANE then
+    return true
+  end
+
+  -- Check TERM_PROGRAM of parent (sometimes set even in tmux)
+  if vim.env.LC_TERMINAL and vim.env.LC_TERMINAL:lower():find('wezterm') then
+    return true
+  end
+
   return false
 end
 
