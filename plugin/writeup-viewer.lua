@@ -55,25 +55,18 @@ vim.api.nvim_create_autocmd('BufUnload', {
   desc = 'Cleanup writeup state on buffer unload',
 })
 
--- Re-apply rendering when window is resized (for mermaid images and tables)
+-- Re-apply rendering when window is resized (for mermaid images)
 vim.api.nvim_create_autocmd('VimResized', {
   group = augroup,
   callback = function()
     local bufnr = vim.api.nvim_get_current_buf()
     if modes.is_view_mode(bufnr) then
-      -- Re-render mermaid
       local mermaid = require('writeup-viewer.mermaid')
       mermaid.clear(bufnr)
       mermaid.render_all(bufnr)
-
-      -- Refresh render-markdown (for tables)
-      pcall(vim.cmd, 'RenderMarkdown buf_disable')
-      vim.defer_fn(function()
-        pcall(vim.cmd, 'RenderMarkdown buf_enable')
-      end, 50)
     end
   end,
-  desc = 'Re-render on window resize',
+  desc = 'Re-render mermaid on window resize',
 })
 
 -- Restore window options when entering a window with a writeup

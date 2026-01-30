@@ -48,10 +48,11 @@ local function setup_view_keymaps(bufnr)
   local opts = { buffer = bufnr, silent = true, nowait = true }
 
   -- Navigation
-  vim.keymap.set('n', '<CR>', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Open link in vsplit' }))
-  vim.keymap.set('n', '<C-x>', nav.open_link_hsplit, vim.tbl_extend('force', opts, { desc = 'Open link in hsplit' }))
+  vim.keymap.set('n', '<CR>', nav.open_link, vim.tbl_extend('force', opts, { desc = 'Open link (reuse right panel)' }))
+  vim.keymap.set('n', 'gd', nav.open_link, vim.tbl_extend('force', opts, { desc = 'Go to file (reuse right panel)' }))
+  vim.keymap.set('n', '<C-v>', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Open link in NEW vsplit' }))
+  vim.keymap.set('n', '<C-x>', nav.open_link_hsplit, vim.tbl_extend('force', opts, { desc = 'Open link in NEW hsplit' }))
   vim.keymap.set('n', '<C-t>', nav.open_link_tmux, vim.tbl_extend('force', opts, { desc = 'Open link in tmux pane' }))
-  vim.keymap.set('n', 'gd', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Go to file in vsplit' }))
 
   -- Link navigation
   vim.keymap.set('n', '<Tab>', nav.next_link, vim.tbl_extend('force', opts, { desc = 'Next link' }))
@@ -75,7 +76,7 @@ end
 --- Clear view mode keymaps from buffer
 ---@param bufnr number
 local function clear_view_keymaps(bufnr)
-  local keys = { '<CR>', '<C-x>', '<C-t>', 'gd', '<Tab>', '<S-Tab>', 'e', 'i', 'a', 'o', 'O', 'c', 's', 'x', 'd', 'q' }
+  local keys = { '<CR>', '<C-v>', '<C-x>', '<C-t>', 'gd', '<Tab>', '<S-Tab>', 'e', 'i', 'a', 'o', 'O', 'c', 's', 'x', 'd', 'q' }
   for _, key in ipairs(keys) do
     pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
   end

@@ -18,6 +18,54 @@ local function open_file(path, line, cmd)
   end
 end
 
+--- Find a window to the right of current window, or create one
+---@return number|nil win_id of right window
+local function get_or_create_right_window()
+  local current_win = vim.api.nvim_get_current_win()
+  local current_pos = vim.api.nvim_win_get_position(current_win)
+
+  -- Find windows to the right
+  local wins = vim.api.nvim_tabpage_list_wins(0)
+  local right_win = nil
+  local right_col = math.huge
+
+  for _, win in ipairs(wins) do
+    if win ~= current_win then
+      local pos = vim.api.nvim_win_get_position(win)
+      -- Window is to the right if its column is greater
+      if pos[2] > current_pos[2] and pos[2] < right_col then
+        right_win = win
+        right_col = pos[2]
+      end
+    end
+  end
+
+  return right_win
+end
+
+--- Open file in the right panel (reuse existing or create new)
+---@param path string
+---@param line number|nil
+local function open_in_right_panel(path, line)
+  local right_win = get_or_create_right_window()
+
+  if right_win then
+    -- Reuse existing right window
+    vim.api.nvim_set_current_win(right_win)
+    vim.cmd('edit ' .. vim.fn.fnameescape(path))
+  else
+    -- Create new split to the right
+    vim.cmd('rightbelow vsplit ' .. vim.fn.fnameescape(path))
+  end
+
+  if line then
+    pcall(function()
+      vim.api.nvim_win_set_cursor(0, { line, 0 })
+      vim.cmd('normal! zz')
+    end)
+  end
+end
+
 --- Open link under cursor with given split command
 ---@param split_cmd string
 ---@return boolean success
@@ -40,12 +88,32 @@ local function open_link_with(split_cmd)
   return true
 end
 
---- Open link under cursor in vertical split (right)
+--- Open link under cursor in right panel (reuse or create)
+M.open_link = function()
+  local link = links.get_link_under_cursor()
+
+  if not link then
+    vim.notify('No file reference under cursor', vim.log.levels.INFO)
+    return false
+  end
+
+  local path, err = links.resolve_path(link.file)
+
+  if not path then
+    vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
+    return false
+  end
+
+  open_in_right_panel(path, link.line)
+  return true
+end
+
+--- Open link under cursor in NEW vertical split (right)
 M.open_link_vsplit = function()
   open_link_with('rightbelow vsplit')
 end
 
---- Open link under cursor in horizontal split (below)
+--- Open link under cursor in NEW horizontal split (below)
 M.open_link_hsplit = function()
   open_link_with('rightbelow split')
 end
