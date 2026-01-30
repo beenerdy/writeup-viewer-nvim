@@ -1,0 +1,109 @@
+local M = {}
+local render = require('writeup-viewer.render')
+local config = require('writeup-viewer.config')
+
+--- Get current mode for buffer
+---@param bufnr number|nil
+---@return string|nil 'view' | 'edit' | nil
+M.get_mode = function(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  return vim.b[bufnr].writeup_mode
+end
+
+--- Check if buffer is in view mode
+---@param bufnr number|nil
+---@return boolean
+M.is_view_mode = function(bufnr)
+  return M.get_mode(bufnr) == 'view'
+end
+
+--- Setup view mode keymaps for buffer
+---@param bufnr number
+local function setup_view_keymaps(bufnr)
+  local nav = require('writeup-viewer.navigation')
+  local opts = { buffer = bufnr, silent = true, nowait = true }
+
+  -- Navigation
+  vim.keymap.set('n', '<CR>', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Open link in vsplit' }))
+  vim.keymap.set('n', '<C-x>', nav.open_link_hsplit, vim.tbl_extend('force', opts, { desc = 'Open link in hsplit' }))
+  vim.keymap.set('n', '<C-t>', nav.open_link_tmux, vim.tbl_extend('force', opts, { desc = 'Open link in tmux pane' }))
+  vim.keymap.set('n', 'gd', nav.open_link_edit, vim.tbl_extend('force', opts, { desc = 'Go to file' }))
+
+  -- Link navigation
+  vim.keymap.set('n', '<Tab>', nav.next_link, vim.tbl_extend('force', opts, { desc = 'Next link' }))
+  vim.keymap.set('n', '<S-Tab>', nav.prev_link, vim.tbl_extend('force', opts, { desc = 'Previous link' }))
+
+  -- Mode switching
+  vim.keymap.set('n', 'e', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
+  vim.keymap.set('n', 'i', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
+
+  -- Close
+  vim.keymap.set('n', 'q', '<cmd>q<CR>', vim.tbl_extend('force', opts, { desc = 'Close writeup' }))
+end
+
+--- Clear view mode keymaps from buffer
+---@param bufnr number
+local function clear_view_keymaps(bufnr)
+  local keys = { '<CR>', '<C-x>', '<C-t>', 'gd', '<Tab>', '<S-Tab>', 'e', 'i', 'q' }
+  for _, key in ipairs(keys) do
+    pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
+  end
+end
+
+--- Enter view mode for current buffer
+---@param bufnr number|nil
+M.enter_view_mode = function(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+
+  if M.get_mode(bufnr) == 'view' then
+    return
+  end
+
+  vim.b[bufnr].writeup_mode = 'view'
+  vim.bo[bufnr].modifiable = false
+
+  setup_view_keymaps(bufnr)
+
+  render.apply(bufnr, function()
+    -- Rendering complete
+  end)
+end
+
+--- Enter edit mode for current buffer
+---@param bufnr number|nil
+M.enter_edit_mode = function(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+
+  if M.get_mode(bufnr) == 'edit' then
+    return
+  end
+
+  vim.b[bufnr].writeup_mode = 'edit'
+  vim.bo[bufnr].modifiable = true
+
+  clear_view_keymaps(bufnr)
+  render.clear(bufnr)
+end
+
+--- Toggle between view and edit mode
+---@param bufnr number|nil
+M.toggle = function(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+
+  local current = M.get_mode(bufnr) or 'edit'
+
+  if current == 'view' then
+    M.enter_edit_mode(bufnr)
+  else
+    M.enter_view_mode(bufnr)
+  end
+end
+
+--- Cleanup when buffer is unloaded
+---@param bufnr number
+M.cleanup = function(bufnr)
+  render.clear(bufnr)
+  vim.b[bufnr].writeup_mode = nil
+end
+
+return M
