@@ -8,29 +8,6 @@ local ns = vim.api.nvim_create_namespace('writeup-viewer')
 -- Store original window options per buffer
 local original_options = {}
 
---- Enable render-markdown.nvim for buffer
----@param bufnr number
-local function enable_render_markdown(bufnr)
-  local has_render_md, render_md = pcall(require, 'render-markdown')
-  if has_render_md then
-    -- Enable for this buffer
-    pcall(function()
-      render_md.enable()
-    end)
-  end
-end
-
---- Disable render-markdown.nvim for buffer
----@param bufnr number
-local function disable_render_markdown(bufnr)
-  local has_render_md, render_md = pcall(require, 'render-markdown')
-  if has_render_md then
-    pcall(function()
-      render_md.disable()
-    end)
-  end
-end
-
 --- Apply view mode rendering to buffer
 ---@param bufnr number
 ---@param callback fun()|nil Called when rendering is complete
@@ -44,18 +21,19 @@ M.apply = function(bufnr, callback)
     concealcursor = vim.wo[win].concealcursor,
   }
 
-  -- Set conceal for markdown rendering
+  -- Set conceal for markdown rendering (render-markdown.nvim auto-enables for .md files)
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
-
-  -- Enable render-markdown.nvim
-  enable_render_markdown(bufnr)
 
   -- Highlight file references
   M.highlight_links(bufnr)
 
   -- Render mermaid diagrams (async)
   mermaid.render_all(bufnr, callback)
+
+  if callback then
+    callback()
+  end
 end
 
 --- Clear view mode rendering from buffer
@@ -73,9 +51,6 @@ M.clear = function(bufnr)
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
   end
-
-  -- Disable render-markdown.nvim
-  disable_render_markdown(bufnr)
 
   -- Clear mermaid images
   mermaid.clear(bufnr)
