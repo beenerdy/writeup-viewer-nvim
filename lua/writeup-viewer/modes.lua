@@ -58,16 +58,10 @@ local function setup_view_keymaps(bufnr)
   vim.keymap.set('n', '<Tab>', nav.next_link, vim.tbl_extend('force', opts, { desc = 'Next link' }))
   vim.keymap.set('n', '<S-Tab>', nav.prev_link, vim.tbl_extend('force', opts, { desc = 'Previous link' }))
 
-  -- Mode switching - 'e' and 'i' switch to edit mode
-  vim.keymap.set('n', 'e', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'i', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'a', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'o', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'O', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'c', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 's', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'x', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
-  vim.keymap.set('n', 'd', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
+  -- Mode switching - explicit key to enter edit mode
+  -- Using 'E' (uppercase) to not conflict with vim's 'e' (end of word)
+  vim.keymap.set('n', 'E', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
+  vim.keymap.set('n', '<leader>e', M.enter_edit_mode, vim.tbl_extend('force', opts, { desc = 'Enter edit mode' }))
 
   -- Close
   vim.keymap.set('n', 'q', '<cmd>q<CR>', vim.tbl_extend('force', opts, { desc = 'Close writeup' }))
@@ -76,7 +70,7 @@ end
 --- Clear view mode keymaps from buffer
 ---@param bufnr number
 local function clear_view_keymaps(bufnr)
-  local keys = { '<CR>', '<C-v>', '<C-x>', '<C-t>', 'gd', '<Tab>', '<S-Tab>', 'e', 'i', 'a', 'o', 'O', 'c', 's', 'x', 'd', 'q' }
+  local keys = { '<CR>', '<C-v>', '<C-x>', '<C-t>', 'gd', '<Tab>', '<S-Tab>', 'E', '<leader>e', 'q' }
   for _, key in ipairs(keys) do
     pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
   end
