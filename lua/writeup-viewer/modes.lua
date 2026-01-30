@@ -10,9 +10,9 @@ local function update_mode_indicator(bufnr, mode)
   if win == -1 then return end
 
   if mode == 'view' then
-    vim.wo[win].winbar = '%#DiagnosticInfo#  VIEW MODE %* %f'
+    vim.wo[win].winbar = '%#DiagnosticInfo#  VIEW %* %t'
   elseif mode == 'edit' then
-    vim.wo[win].winbar = '%#DiagnosticWarn#  EDIT MODE %* %f'
+    vim.wo[win].winbar = '%#DiagnosticWarn#  EDIT %* %t'
   else
     vim.wo[win].winbar = ''
   end
