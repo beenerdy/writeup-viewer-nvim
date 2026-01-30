@@ -40,14 +40,14 @@ local function open_link_with(split_cmd)
   return true
 end
 
---- Open link under cursor in vertical split
+--- Open link under cursor in vertical split (right)
 M.open_link_vsplit = function()
-  open_link_with('vsplit')
+  open_link_with('rightbelow vsplit')
 end
 
---- Open link under cursor in horizontal split
+--- Open link under cursor in horizontal split (below)
 M.open_link_hsplit = function()
-  open_link_with('split')
+  open_link_with('rightbelow split')
 end
 
 --- Open link under cursor in current window

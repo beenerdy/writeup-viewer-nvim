@@ -8,6 +8,23 @@ local ns = vim.api.nvim_create_namespace('writeup-viewer')
 -- Store original window options per buffer
 local original_options = {}
 
+--- Disable render-markdown updates for buffer (keeps existing rendering)
+---@param bufnr number
+local function pause_render_markdown(bufnr)
+  -- Set a buffer variable that we can check to skip render-markdown's autocmds
+  vim.b[bufnr].render_markdown_disabled = true
+  -- Use the command if available
+  pcall(vim.cmd, 'RenderMarkdown buf_disable')
+end
+
+--- Re-enable render-markdown for buffer
+---@param bufnr number
+local function resume_render_markdown(bufnr)
+  vim.b[bufnr].render_markdown_disabled = nil
+  pcall(vim.cmd, 'RenderMarkdown buf_enable')
+end
+
+
 --- Apply view mode rendering to buffer
 ---@param bufnr number
 ---@param callback fun()|nil Called when rendering is complete
@@ -21,9 +38,12 @@ M.apply = function(bufnr, callback)
     concealcursor = vim.wo[win].concealcursor,
   }
 
-  -- Set conceal for markdown rendering (render-markdown.nvim auto-enables for .md files)
+  -- Set conceal for markdown rendering
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
+
+  -- Pause render-markdown updates (conflicts with non-modifiable buffer)
+  pause_render_markdown(bufnr)
 
   -- Highlight file references
   M.highlight_links(bufnr)
@@ -51,6 +71,9 @@ M.clear = function(bufnr)
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
   end
+
+  -- Resume render-markdown
+  resume_render_markdown(bufnr)
 
   -- Clear mermaid images
   mermaid.clear(bufnr)

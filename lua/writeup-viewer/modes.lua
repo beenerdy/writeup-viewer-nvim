@@ -27,7 +27,7 @@ local function setup_view_keymaps(bufnr)
   vim.keymap.set('n', '<CR>', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Open link in vsplit' }))
   vim.keymap.set('n', '<C-x>', nav.open_link_hsplit, vim.tbl_extend('force', opts, { desc = 'Open link in hsplit' }))
   vim.keymap.set('n', '<C-t>', nav.open_link_tmux, vim.tbl_extend('force', opts, { desc = 'Open link in tmux pane' }))
-  vim.keymap.set('n', 'gd', nav.open_link_edit, vim.tbl_extend('force', opts, { desc = 'Go to file' }))
+  vim.keymap.set('n', 'gd', nav.open_link_vsplit, vim.tbl_extend('force', opts, { desc = 'Go to file in vsplit' }))
 
   -- Link navigation
   vim.keymap.set('n', '<Tab>', nav.next_link, vim.tbl_extend('force', opts, { desc = 'Next link' }))
