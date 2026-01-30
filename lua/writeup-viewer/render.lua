@@ -26,19 +26,15 @@ M.apply = function(bufnr, callback)
     concealcursor = vim.wo[win].concealcursor,
     wrap = vim.wo[win].wrap,
     linebreak = vim.wo[win].linebreak,
-    colorcolumn = vim.wo[win].colorcolumn,
   }
 
   -- Set conceal for markdown rendering
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
 
-  -- Set max width for readability
-  if opts.max_width and opts.max_width > 0 then
-    vim.wo[win].wrap = true
-    vim.wo[win].linebreak = true  -- Wrap at word boundaries
-    vim.wo[win].colorcolumn = tostring(opts.max_width)
-  end
+  -- Enable wrap for long lines
+  vim.wo[win].wrap = true
+  vim.wo[win].linebreak = true
 
   -- Highlight file references
   M.highlight_links(bufnr)
@@ -64,7 +60,6 @@ M.clear = function(bufnr)
     vim.api.nvim_set_option_value('concealcursor', orig.concealcursor, { win = win })
     vim.wo[win].wrap = orig.wrap
     vim.wo[win].linebreak = orig.linebreak
-    vim.wo[win].colorcolumn = orig.colorcolumn or ''
     original_options[bufnr] = nil
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
