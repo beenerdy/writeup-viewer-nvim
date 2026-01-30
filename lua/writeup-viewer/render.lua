@@ -25,16 +25,15 @@ M.apply = function(bufnr, callback)
     conceallevel = vim.wo[win].conceallevel,
     concealcursor = vim.wo[win].concealcursor,
     wrap = vim.wo[win].wrap,
-    linebreak = vim.wo[win].linebreak,
   }
 
   -- Set conceal for markdown rendering
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
 
-  -- Enable wrap for long lines
-  vim.wo[win].wrap = true
-  vim.wo[win].linebreak = true
+  -- Disable wrap so tables display correctly
+  -- User scrolls horizontally for long content
+  vim.wo[win].wrap = false
 
   -- Highlight file references
   M.highlight_links(bufnr)
@@ -59,7 +58,6 @@ M.clear = function(bufnr)
     vim.api.nvim_set_option_value('conceallevel', orig.conceallevel, { win = win })
     vim.api.nvim_set_option_value('concealcursor', orig.concealcursor, { win = win })
     vim.wo[win].wrap = orig.wrap
-    vim.wo[win].linebreak = orig.linebreak
     original_options[bufnr] = nil
   else
     vim.api.nvim_set_option_value('conceallevel', 0, { win = win })
