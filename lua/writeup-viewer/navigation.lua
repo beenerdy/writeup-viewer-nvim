@@ -79,65 +79,80 @@ local function open_in_right_panel(path, line, stay_in_file)
   end
 end
 
+--- Resolve the link or code block source under cursor
+--- Falls back to source annotation when inside an annotated code block
+---@return string|nil path, number|nil line, string|nil error
+local function resolve_under_cursor()
+  local link = links.get_link_under_cursor()
+
+  if link then
+    local path, err = links.resolve_path(link.file, nil, link.is_absolute)
+    return path, link.line, err
+  end
+
+  -- Fallback: check if cursor is inside an annotated code block
+  local source = links.get_code_block_source()
+  if source then
+    local path, err = links.resolve_path(source.file, nil, source.is_absolute)
+    return path, source.line, err
+  end
+
+  return nil, nil, nil
+end
+
 --- Open link under cursor with given split command
 ---@param split_cmd string
 ---@return boolean success
 local function open_link_with(split_cmd)
-  local link = links.get_link_under_cursor()
+  local path, line, err = resolve_under_cursor()
 
-  if not link then
+  if not path and not err then
     vim.notify('No file reference under cursor', vim.log.levels.INFO)
     return false
   end
-
-  local path, err = links.resolve_path(link.file, nil, link.is_absolute)
 
   if not path then
     vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
     return false
   end
 
-  open_file(path, link.line, split_cmd)
+  open_file(path, line, split_cmd)
   return true
 end
 
 --- Open link under cursor in right panel (reuse or create), return to writeup
 M.open_link = function()
-  local link = links.get_link_under_cursor()
+  local path, line, err = resolve_under_cursor()
 
-  if not link then
+  if not path and not err then
     vim.notify('No file reference under cursor', vim.log.levels.INFO)
     return false
   end
-
-  local path, err = links.resolve_path(link.file, nil, link.is_absolute)
 
   if not path then
     vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
     return false
   end
 
-  open_in_right_panel(path, link.line)
+  open_in_right_panel(path, line)
   return true
 end
 
 --- Open link and stay in the file (for editing)
 M.open_link_and_stay = function()
-  local link = links.get_link_under_cursor()
+  local path, line, err = resolve_under_cursor()
 
-  if not link then
+  if not path and not err then
     vim.notify('No file reference under cursor', vim.log.levels.INFO)
     return false
   end
-
-  local path, err = links.resolve_path(link.file, nil, link.is_absolute)
 
   if not path then
     vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
     return false
   end
 
-  open_in_right_panel(path, link.line, true)
+  open_in_right_panel(path, line, true)
   return true
 end
 
@@ -160,26 +175,23 @@ end
 M.open_link_tmux = function()
   if not utils.in_tmux() then
     vim.notify('writeup-viewer: Not running in tmux', vim.log.levels.WARN)
-    -- Fall back to vsplit
     M.open_link_vsplit()
     return
   end
 
-  local link = links.get_link_under_cursor()
+  local path, line, err = resolve_under_cursor()
 
-  if not link then
+  if not path and not err then
     vim.notify('No file reference under cursor', vim.log.levels.INFO)
     return
   end
-
-  local path, err = links.resolve_path(link.file)
 
   if not path then
     vim.notify('writeup-viewer: ' .. (err or 'Unknown error'), vim.log.levels.WARN)
     return
   end
 
-  local line_arg = link.line and ('+' .. link.line) or ''
+  local line_arg = line and ('+' .. line) or ''
   local cmd = string.format(
     'tmux split-window -h "nvim %s %s"',
     line_arg,

@@ -57,21 +57,21 @@ M.get_link_at_position = function(line, col)
   -- Bare paths cannot contain spaces (ambiguous)
   local patterns = {
     -- `~/path with spaces/file.ext:123` or `/abs/path/file.ext:123` (backtick, with line)
-    { pattern = '`([~]?/[%w_%-. /]+%.([%w]+)):(%d+)`', has_line = true, is_absolute = true },
+    { pattern = '`([~]?/[%w_%-. /%[%]]+%.([%w]+)):(%d+)`', has_line = true, is_absolute = true },
     -- `~/path with spaces/file.ext` or `/abs/path/file.ext` (backtick, no line)
-    { pattern = '`([~]?/[%w_%-. /]+%.([%w]+))`', has_line = false, is_absolute = true },
+    { pattern = '`([~]?/[%w_%-. /%[%]]+%.([%w]+))`', has_line = false, is_absolute = true },
     -- `path/to/file.ext:123` (relative backtick with line)
-    { pattern = '`([%w_%-./]+/[%w_%-./]+%.([%w]+)):(%d+)`', has_line = true, is_absolute = false },
+    { pattern = '`([%w_%-./%[%]]+/[%w_%-./%[%]]+%.([%w]+)):(%d+)`', has_line = true, is_absolute = false },
     -- `path/to/file.ext` (relative backtick no line)
-    { pattern = '`([%w_%-./]+/[%w_%-./]+%.([%w]+))`', has_line = false, is_absolute = false },
+    { pattern = '`([%w_%-./%[%]]+/[%w_%-./%[%]]+%.([%w]+))`', has_line = false, is_absolute = false },
     -- ~/path/to/file.ext:123 or /abs/path/file.ext:123 (bare, no spaces, with line)
-    { pattern = '([~]?/[%w_%-./]+%.([%w]+)):(%d+)', has_line = true, is_absolute = true },
+    { pattern = '([~]?/[%w_%-./%[%]]+%.([%w]+)):(%d+)', has_line = true, is_absolute = true },
     -- ~/path/to/file.ext or /abs/path/file.ext (bare, no spaces, no line)
-    { pattern = '([~]?/[%w_%-./]+%.([%w]+))', has_line = false, is_absolute = true },
+    { pattern = '([~]?/[%w_%-./%[%]]+%.([%w]+))', has_line = false, is_absolute = true },
     -- path/to/file.ext:123 (relative bare with line)
-    { pattern = '([%w_%-./]+/[%w_%-./]+%.([%w]+)):(%d+)', has_line = true, is_absolute = false },
+    { pattern = '([%w_%-./%[%]]+/[%w_%-./%[%]]+%.([%w]+)):(%d+)', has_line = true, is_absolute = false },
     -- path/to/file.ext (relative bare no line)
-    { pattern = '([%w_%-./]+/[%w_%-./]+%.([%w]+))', has_line = false, is_absolute = false },
+    { pattern = '([%w_%-./%[%]]+/[%w_%-./%[%]]+%.([%w]+))', has_line = false, is_absolute = false },
   }
 
   for _, p in ipairs(patterns) do
@@ -220,20 +220,161 @@ M.resolve_path = function(path, bufnr, is_absolute)
   return nil, 'File not found: ' .. path
 end
 
+--- Parse source annotation from an HTML comment line
+--- Format: <!-- source: /path/to/file.ext:42 -->
+---@param line string
+---@return table|nil {file: string, line: number|nil, is_absolute: boolean}
+M.get_source_annotation = function(line)
+  -- Absolute path with line number
+  local file, ext, line_num = line:match(
+    '<!%-%-%s*source:%s*([~/][%w_%-%./%[%]]+%.([%w]+)):(%d+)%s*%-%->'
+  )
+  if file and ext and is_valid_extension(ext) then
+    return { file = file, line = tonumber(line_num), is_absolute = true }
+  end
+
+  -- Absolute path without line number
+  file, ext = line:match(
+    '<!%-%-%s*source:%s*([~/][%w_%-%./%[%]]+%.([%w]+))%s*%-%->'
+  )
+  if file and ext and is_valid_extension(ext) then
+    return { file = file, line = nil, is_absolute = true }
+  end
+
+  -- Relative path with line number
+  file, ext, line_num = line:match(
+    '<!%-%-%s*source:%s*([%w_%-%./%[%]]+/[%w_%-%./%[%]]+%.([%w]+)):(%d+)%s*%-%->'
+  )
+  if file and ext and is_valid_extension(ext) then
+    return { file = file, line = tonumber(line_num), is_absolute = false }
+  end
+
+  -- Relative path without line number
+  file, ext = line:match(
+    '<!%-%-%s*source:%s*([%w_%-%./%[%]]+/[%w_%-%./%[%]]+%.([%w]+))%s*%-%->'
+  )
+  if file and ext and is_valid_extension(ext) then
+    return { file = file, line = nil, is_absolute = false }
+  end
+
+  return nil
+end
+
+--- Find the source annotation for the code block at cursor position
+--- Looks for <!-- source: path --> on the line(s) above the opening fence
+---@param bufnr number|nil
+---@return table|nil {file: string, line: number|nil, is_absolute: boolean}
+M.get_code_block_source = function(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local cursor_line = vim.api.nvim_win_get_cursor(0)[1]
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+
+  -- Track fence state to determine if cursor is inside a code block
+  local in_block = false
+  local block_start = nil
+
+  for i = 1, cursor_line do
+    if lines[i]:match('^%s*```') then
+      if in_block then
+        in_block = false
+        block_start = nil
+      else
+        in_block = true
+        block_start = i
+      end
+    end
+  end
+
+  if not in_block or not block_start then
+    return nil
+  end
+
+  -- Look 1-2 lines above the opening fence for a source annotation
+  for i = block_start - 1, math.max(1, block_start - 2), -1 do
+    local annotation = M.get_source_annotation(lines[i])
+    if annotation then
+      return annotation
+    end
+    -- Stop at non-empty line that isn't an HTML comment
+    if lines[i]:match('%S') and not lines[i]:match('^%s*<!%-%-') then
+      break
+    end
+  end
+
+  return nil
+end
+
+--- Find all code blocks with source annotations in buffer
+---@param bufnr number
+---@return table[] Array of {fence_line, annotation_line, source}
+M.find_annotated_blocks = function(bufnr)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local blocks = {}
+
+  for i, line in ipairs(lines) do
+    if line:match('^%s*```%w') then
+      -- Opening fence with language - check lines above for annotation
+      for j = i - 1, math.max(1, i - 2), -1 do
+        local annotation = M.get_source_annotation(lines[j])
+        if annotation then
+          table.insert(blocks, {
+            fence_line = i,
+            annotation_line = j,
+            source = annotation,
+          })
+          break
+        end
+        if lines[j]:match('%S') and not lines[j]:match('^%s*<!%-%-') then
+          break
+        end
+      end
+    end
+  end
+
+  return blocks
+end
+
 --- Find all file references in buffer
 ---@param bufnr number
 ---@return table[] Array of {line_num, start_col, end_col, file, line}
 M.find_all_links = function(bufnr)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local links = {}
+  local result = {}
 
   for line_num, line in ipairs(lines) do
-    -- Scan entire line for links
+    -- Check for source annotation (navigable code block)
+    local annotation = M.get_source_annotation(line)
+    if annotation then
+      -- Find the fence line below this annotation
+      local fence_line = nil
+      for j = line_num + 1, math.min(#lines, line_num + 2) do
+        if lines[j]:match('^%s*```%w') then
+          fence_line = j
+          break
+        end
+        if lines[j]:match('%S') and not lines[j]:match('^%s*<!%-%-') then
+          break
+        end
+      end
+      if fence_line then
+        -- Point link at the fence line so Tab lands on the code block
+        table.insert(result, {
+          line_num = fence_line,
+          start_col = 1,
+          end_col = #lines[fence_line],
+          file = annotation.file,
+          target_line = annotation.line,
+          is_source_block = true,
+        })
+      end
+    end
+
+    -- Scan entire line for inline file references
     local col = 1
     while col <= #line do
       local link = M.get_link_at_position(line, col)
       if link then
-        table.insert(links, {
+        table.insert(result, {
           line_num = line_num,
           start_col = link.start_col,
           end_col = link.end_col,
@@ -247,7 +388,7 @@ M.find_all_links = function(bufnr)
     end
   end
 
-  return links
+  return result
 end
 
 return M

@@ -71,6 +71,30 @@ local function setup_view_keymaps(bufnr)
 
   -- Close
   vim.keymap.set('n', 'q', '<cmd>q<CR>', vim.tbl_extend('force', opts, { desc = 'Close writeup' }))
+
+  -- The built-in markdown ftplugin (Neovim 0.10+) and some plugins
+  -- set gO to TOC. Override it on events that fire after ftplugins.
+  local function reapply_gO()
+    if vim.api.nvim_buf_is_valid(bufnr) and vim.b[bufnr].writeup_mode == 'view' then
+      vim.keymap.set('n', 'gO', mermaid.open_in_obsidian, {
+        buffer = bufnr,
+        silent = true,
+        nowait = true,
+        desc = 'Open in Obsidian',
+      })
+    end
+  end
+
+  local group = vim.api.nvim_create_augroup(
+    'WriteupViewerKeymaps' .. bufnr, { clear = true }
+  )
+
+  vim.api.nvim_create_autocmd({ 'BufWinEnter', 'FileType' }, {
+    buffer = bufnr,
+    group = group,
+    callback = reapply_gO,
+    desc = 'Re-apply writeup gO override after ftplugins',
+  })
 end
 
 --- Clear view mode keymaps from buffer
@@ -80,6 +104,9 @@ local function clear_view_keymaps(bufnr)
   for _, key in ipairs(keys) do
     pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
   end
+
+  -- Clear the re-apply autogroup
+  pcall(vim.api.nvim_del_augroup_by_name, 'WriteupViewerKeymaps' .. bufnr)
 end
 
 --- Enter view mode for current buffer

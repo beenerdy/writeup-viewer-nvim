@@ -134,6 +134,8 @@ local function open_writeup(path)
     -- Open in a left split with fixed width
     vim.cmd('topleft vsplit ' .. vim.fn.fnameescape(path))
     vim.cmd('vertical resize ' .. width)
+    -- Mark this window for width enforcement on layout changes
+    vim.w.writeup_fixed_width = width
 
     -- If original was a special buffer, use it as the preview window
     if is_special and vim.api.nvim_win_is_valid(original_win) then

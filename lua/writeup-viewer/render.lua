@@ -33,8 +33,12 @@ M.apply = function(bufnr, callback)
   vim.api.nvim_set_option_value('conceallevel', 2, { win = win })
   vim.api.nvim_set_option_value('concealcursor', 'nc', { win = win })
 
-  -- Disable wrap - writeups are hard-wrapped at 80 chars to fit 120 col window
-  vim.wo[win].wrap = false
+  -- Soft-wrap at the window edge for clean display
+  -- Control the effective wrap column via split_width in config
+  vim.wo[win].wrap = true
+  vim.wo[win].linebreak = true
+  vim.wo[win].breakindent = true
+  vim.wo[win].showbreak = '  '
 
   -- Highlight file references
   M.highlight_links(bufnr)
@@ -80,15 +84,28 @@ M.highlight_links = function(bufnr)
   local all_links = links.find_all_links(bufnr)
 
   for _, link in ipairs(all_links) do
-    -- Add underline highlight
-    vim.api.nvim_buf_add_highlight(
-      bufnr,
-      ns,
-      'Underlined',
-      link.line_num - 1,  -- 0-indexed
-      link.start_col - 1,
-      link.end_col
-    )
+    if link.is_source_block then
+      -- Virtual text on the fence line to indicate navigable source
+      local short_file = link.file:match('[^/]+$') or link.file
+      local label = link.target_line
+        and string.format(' [source: %s:%d]', short_file, link.target_line)
+        or string.format(' [source: %s]', short_file)
+
+      vim.api.nvim_buf_set_extmark(bufnr, ns, link.line_num - 1, 0, {
+        virt_text = { { label, 'DiagnosticHint' } },
+        virt_text_pos = 'eol',
+      })
+    else
+      -- Add underline highlight for inline file references
+      vim.api.nvim_buf_add_highlight(
+        bufnr,
+        ns,
+        'Underlined',
+        link.line_num - 1,  -- 0-indexed
+        link.start_col - 1,
+        link.end_col
+      )
+    end
   end
 end
 

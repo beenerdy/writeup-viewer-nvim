@@ -55,19 +55,8 @@ vim.api.nvim_create_autocmd('BufUnload', {
   desc = 'Cleanup writeup state on buffer unload',
 })
 
--- Re-apply rendering when window is resized (for mermaid images)
-vim.api.nvim_create_autocmd('VimResized', {
-  group = augroup,
-  callback = function()
-    local bufnr = vim.api.nvim_get_current_buf()
-    if modes.is_view_mode(bufnr) then
-      local mermaid = require('writeup-viewer.mermaid')
-      mermaid.clear(bufnr)
-      mermaid.render_all(bufnr)
-    end
-  end,
-  desc = 'Re-render mermaid on window resize',
-})
+-- Note: Mermaid diagrams use browser preview (gm keymap) instead of inline rendering
+-- This avoids image.nvim setup issues and tmux compatibility problems
 
 -- Restore window options when entering a window with a writeup
 vim.api.nvim_create_autocmd('WinEnter', {
@@ -81,4 +70,23 @@ vim.api.nvim_create_autocmd('WinEnter', {
     end
   end,
   desc = 'Restore conceal settings on window enter',
+})
+
+-- Re-enforce writeup split width when layout changes (e.g. neo-tree toggle)
+vim.api.nvim_create_autocmd('WinResized', {
+  group = augroup,
+  callback = function()
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.api.nvim_win_is_valid(win) then
+        local fixed = vim.w[win].writeup_fixed_width
+        if fixed and fixed > 0 then
+          local current_width = vim.api.nvim_win_get_width(win)
+          if current_width ~= fixed then
+            vim.api.nvim_win_set_width(win, fixed)
+          end
+        end
+      end
+    end
+  end,
+  desc = 'Re-enforce writeup split width after layout changes',
 })
